@@ -77,6 +77,7 @@
     border-radius: 4px;
     image-rendering: pixelated;
     background: #111;
+    cursor: crosshair;
   }
   #overlay {
     position: absolute;
@@ -144,7 +145,7 @@
   <div id="overlay">
     <div class="title">坦克大战</div>
     <div class="subtitle">TANK BATTLE</div>
-    <div class="hint">按 ENTER 开始游戏</div>
+    <div class="hint">按 ENTER 开始游戏 | 鼠标左键瞄准射击</div>
   </div>
 </div>
 
@@ -284,16 +285,19 @@ let frameCount = 0;
 let shakeTimer = 0;
 let shakeIntensity = 0;
 let particles = [];
+let mouseX = 0;    // 鼠标在 Canvas 上的 X 坐标
+let mouseY = 0;    // 鼠标在 Canvas 上的 Y 坐标
+let mouseDown = false; // 鼠标左键是否按下
 
 // ===================== 输入处理 =====================
 document.addEventListener('keydown', e => {
   keys[e.code] = true;
-  if (e.code === 'Enter' || e.code === 'Space') {
+  if (e.code === 'Enter') {
     if (gameState === 'idle') {
       startGame();
-    } else if (gameState === 'gameOver' || gameState === 'win') {
-      resetAll();
-      startGame();
+    } else if (gameState === 'gameOver' || gameState === 'win' || gameState === 'levelComplete') {
+      if (gameState === 'levelComplete') startGame();
+      else { resetAll(); startGame(); }
     }
     e.preventDefault();
   }
@@ -304,6 +308,33 @@ document.addEventListener('keydown', e => {
 
 document.addEventListener('keyup', e => {
   keys[e.code] = false;
+});
+
+// 鼠标事件 - 在 Canvas 上追踪位置并处理射击
+CANVAS.addEventListener('mousemove', e => {
+  const rect = CANVAS.getBoundingClientRect();
+  mouseX = e.clientX - rect.left;
+  mouseY = e.clientY - rect.top;
+});
+
+CANVAS.addEventListener('mousedown', e => {
+  if (e.button === 0) { // 左键
+    mouseDown = true;
+    e.preventDefault();
+  }
+});
+
+CANVAS.addEventListener('mouseup', e => {
+  if (e.button === 0) {
+    mouseDown = false;
+  }
+});
+
+CANVAS.addEventListener('contextmenu', e => e.preventDefault());
+
+// 鼠标离开 Canvas 时重置状态
+CANVAS.addEventListener('mouseleave', () => {
+  mouseDown = false;
 });
 
 // ===================== 类定义 =====================
@@ -375,6 +406,10 @@ class Tank {
       }
     }
 
+    // 鼠标左键 / Space / J 射击
+    if (mouseDown && this.shootCooldown <= 0) {
+      this.shootToward(mouseX, mouseY);
+    }
     if ((keys['Space'] || keys['KeyJ']) && this.shootCooldown <= 0) {
       this.shoot();
     }
@@ -470,6 +505,20 @@ class Tank {
     if (this.isPlayer) sfxShoot();
   }
 
+  // 朝目标位置 (tx, ty) 射击，自动选择最佳方向
+  shootToward(tx, ty) {
+    if (this.shootCooldown > 0) return;
+    const dx = tx - this.x;
+    const dy = ty - this.y;
+    // 选择轴差距更大的方向
+    if (Math.abs(dx) > Math.abs(dy)) {
+      this.dir = dx > 0 ? RIGHT : LEFT;
+    } else {
+      this.dir = dy > 0 ? DOWN : UP;
+    }
+    this.shoot();
+  }
+
   draw(ctx) {
     if (!this.alive) return;
     // 出生闪烁
@@ -478,8 +527,9 @@ class Tank {
     ctx.save();
     ctx.translate(this.x, this.y);
 
-    // 旋转角度
-    const angles = [-Math.PI / 2, 0, Math.PI / 2, Math.PI];
+    // 旋转角度: 炮管在本地坐标朝上(负y)，需要旋转到对应方向
+    // UP=0: 不旋转(朝上) | RIGHT=1: 顺时针90°(朝右) | DOWN=2: 180°(朝下) | LEFT=3: -90°(朝左)
+    const angles = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
     ctx.rotate(angles[this.dir]);
 
     const h = this.halfSize;
@@ -1135,8 +1185,7 @@ render();
 gameLoop();
 
 console.log('🎮 坦克大战准备就绪!');
-console.log('操作: ↑↓←→ 移动 | Space 射击 | Enter 开始');
-console.log('保护基地 (地图底部的旗帜)，消灭所有敌人!');
+console.log('操作: WASD/方向键 移动 | 鼠标左键 瞄准射击 | Space/J 前方射击 | Enter 开始');
 </script>
 </body>
 </html>
