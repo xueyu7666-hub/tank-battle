@@ -313,8 +313,11 @@ document.addEventListener('keyup', e => {
 // 鼠标事件 - 在 Canvas 上追踪位置并处理射击
 CANVAS.addEventListener('mousemove', e => {
   const rect = CANVAS.getBoundingClientRect();
-  mouseX = e.clientX - rect.left;
-  mouseY = e.clientY - rect.top;
+  // 将 CSS 像素坐标映射到 Canvas 内部分辨率
+  const scaleX = CANVAS.width / rect.width;
+  const scaleY = CANVAS.height / rect.height;
+  mouseX = (e.clientX - rect.left) * scaleX;
+  mouseY = (e.clientY - rect.top) * scaleY;
 });
 
 CANVAS.addEventListener('mousedown', e => {
@@ -510,7 +513,12 @@ class Tank {
     if (this.shootCooldown > 0) return;
     const dx = tx - this.x;
     const dy = ty - this.y;
-    // 选择轴差距更大的方向
+    // 太近不改变方向，朝当前方向射击
+    if (Math.abs(dx) < 5 && Math.abs(dy) < 5) {
+      this.shoot();
+      return;
+    }
+    // 选择轴差距更大的方向 (以 45° 为分界)
     if (Math.abs(dx) > Math.abs(dy)) {
       this.dir = dx > 0 ? RIGHT : LEFT;
     } else {
